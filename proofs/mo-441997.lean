@@ -23,45 +23,29 @@ lemma comm_quot {G : Type} [Group G] (Q P R : Subgroup G) [Q.Normal]
     (hPR : ∀ x ∈ P, ∀ r ∈ R, x * r = r * x)
     (htop : Q ⊔ (P ⊔ R) = ⊤) (a b : G) :
     Commute (QuotientGroup.mk' Q a) (QuotientGroup.mk' Q b) := by
-  set T : Set G := (Q : Set G) ∪ ((P : Set G) ∪ (R : Set G)) with hT
-  have hcl : Subgroup.closure T = ⊤ := by
-    rw [hT, Subgroup.closure_union, Subgroup.closure_union, Subgroup.closure_eq,
-      Subgroup.closure_eq, Subgroup.closure_eq, htop]
-  have gen : ∀ x ∈ T, ∀ y ∈ T,
-      Commute (QuotientGroup.mk' Q x) (QuotientGroup.mk' Q y) := by
-    intro x hx y hy
-    have hq : ∀ z ∈ Q, QuotientGroup.mk' Q z = 1 := fun z hz =>
-      (QuotientGroup.eq_one_iff z).mpr hz
-    have hc : ∀ u v : G, u * v = v * u →
-        Commute (QuotientGroup.mk' Q u) (QuotientGroup.mk' Q v) := by
-      intro u v huv
-      show _ * _ = _ * _
-      rw [← map_mul, ← map_mul, huv]
-    rcases hx with hx | hx | hx
-    · rw [hq x hx]; exact Commute.one_left _
-    · rcases hy with hy | hy | hy
-      · rw [hq y hy]; exact Commute.one_right _
-      · exact hc _ _ (hP x hx y hy)
-      · exact hc _ _ (hPR x hx y hy)
-    · rcases hy with hy | hy | hy
-      · rw [hq y hy]; exact Commute.one_right _
-      · exact hc _ _ (hPR y hy x hx).symm
-      · exact hc _ _ (hR x hx y hy)
-  have step : ∀ x ∈ T, ∀ y : G,
-      Commute (QuotientGroup.mk' Q x) (QuotientGroup.mk' Q y) := by
-    intro x hx y
-    have hy : y ∈ Subgroup.closure T := by rw [hcl]; trivial
-    induction hy using Subgroup.closure_induction with
-    | mem z hz => exact gen x hx z hz
-    | one => simp
-    | mul u v _ _ hu hv => simpa using hu.mul_right hv
-    | inv u _ hu => simpa using hu.inv_right
-  have ha : a ∈ Subgroup.closure T := by rw [hcl]; trivial
-  induction ha using Subgroup.closure_induction with
-  | mem z hz => exact step z hz b
-  | one => simp
-  | mul u v _ _ hu hv => simpa using hu.mul_left hv
-  | inv u _ hu => simpa using hu.inv_left
+  let f := QuotientGroup.mk' Q
+  let T : Set G := (P : Set G) ∪ (R : Set G)
+  -- The projection kills Q, so the images of P and R generate the quotient.
+  have hclosure : Subgroup.closure (f '' T) = ⊤ := by
+    have hmap := congrArg (Subgroup.map (QuotientGroup.mk' Q)) htop
+    rw [Subgroup.map_sup, QuotientGroup.map_mk'_self, bot_sup_eq,
+      Subgroup.map_top_of_surjective _ (QuotientGroup.mk'_surjective Q)] at hmap
+    rw [← MonoidHom.map_closure, show Subgroup.closure T = P ⊔ R by
+      simp [T, Subgroup.closure_union, Subgroup.closure_eq]]
+    exact hmap
+  have : IsMulCommutative (Subgroup.closure (f '' T)) :=
+    Subgroup.isMulCommutative_closure (by
+      rintro _ ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩
+      rw [← map_mul, ← map_mul]
+      rcases hx with hx | hx <;> rcases hy with hy | hy
+      · rw [hP x hx y hy]
+      · rw [hPR x hx y hy]
+      · rw [hPR y hy x hx]
+      · rw [hR x hx y hy])
+  have mem (x : G) : f x ∈ Subgroup.closure (f '' T) := by
+    rw [hclosure]
+    exact Subgroup.mem_top _
+  exact congrArg Subtype.val (mul_comm' ⟨f a, mem a⟩ ⟨f b, mem b⟩)
 
 end OMA.P_mo_441997
 
